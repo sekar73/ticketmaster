@@ -1,0 +1,10 @@
+# Budget override for 1 GiB GCP e2-micro VMs: uses PostgreSQL full-text search
+# instead of running Elasticsearch + CDC containers, saving ~416 MiB RAM.
+services:
+  search:
+    environment:
+      SEARCH_BACKEND: postgres
+  elasticsearch:
+    profiles: ['disabled']
+  cdc:
+    profiles: ['disabled']

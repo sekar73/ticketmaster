@@ -1,0 +1,149 @@
+name: ticketmaster-lab
+x-backend: &backend
+  build: .
+  restart: unless-stopped
+  environment: &environment
+    DATABASE_URL: postgresql://ticketmaster:${POSTGRES_PASSWORD}@postgres:5432/ticketmaster
+    REDIS_URL: redis://redis:6379/0
+    ELASTICSEARCH_URL: http://elasticsearch:9200
+    SEARCH_BACKEND: ${SEARCH_BACKEND:-elasticsearch}
+    JWT_SECRET: ${JWT_SECRET:?Run scripts/local-deploy.sh to generate JWT_SECRET}
+    JWT_TTL_MINUTES: ${JWT_TTL_MINUTES:-30}
+    TICKET_LOCK_TTL_SECONDS: ${TICKET_LOCK_TTL_SECONDS:-600}
+    EVENT_CACHE_TTL_SECONDS: ${EVENT_CACHE_TTL_SECONDS:-30}
+    QUEUE_ACTIVE_LIMIT: ${QUEUE_ACTIVE_LIMIT:-50}
+    STRIPE_MODE: ${STRIPE_MODE:-mock}
+    STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '${BIND_ADDRESS:-127.0.0.1}:${PORT:-8000}:80'
+    depends_on:
+      event:
+        condition: service_healthy
+      search:
+        condition: service_healthy
+      booking:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'wget -q -O /dev/null http://127.0.0.1/health/event && wget -q -O /dev/null http://127.0.0.1/health/search && wget -q -O /dev/null http://127.0.0.1/health/booking',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 32m
+
+  event:
+    <<: *backend
+    environment:
+      <<: *environment
+      SERVICE_ROLE: event
+    command: uvicorn app.event:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips '*'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    mem_limit: 144m
+
+  search:
+    <<: *backend
+    environment:
+      <<: *environment
+      SERVICE_ROLE: search
+    command: uvicorn app.search:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips '*'
+    depends_on:
+      event:
+        condition: service_healthy
+    mem_limit: 96m
+
+  booking:
+    <<: *backend
+    environment:
+      <<: *environment
+      SERVICE_ROLE: booking
+    command: uvicorn app.booking:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips '*'
+    depends_on:
+      event:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    mem_limit: 112m
+
+  cdc:
+    <<: *backend
+    environment:
+      <<: *environment
+      SERVICE_ROLE: cdc
+    command: python -m app.cdc
+    depends_on:
+      event:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'test -f /tmp/cdc-healthy']
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    mem_limit: 64m
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ticketmaster
+      POSTGRES_USER: ticketmaster
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ticketmaster']
+      interval: 5s
+      retries: 20
+    mem_limit: 192m
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --maxmemory 40mb --maxmemory-policy volatile-lru --save "" --appendonly no
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 20
+    mem_limit: 64m
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.4
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: 'false'
+      xpack.ml.enabled: 'false'
+      indices.queries.cache.size: '10%'
+      ES_JAVA_OPTS: '-Xms128m -Xmx128m'
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fsS "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=5s" >/dev/null']
+      interval: 10s
+      timeout: 10s
+      start_period: 40s
+      retries: 18
+    mem_limit: 448m
+
+volumes:
+  postgres-data:
+    labels:
+      project: ticketmaster-lab
+  es-data:
+    labels:
+      project: ticketmaster-lab

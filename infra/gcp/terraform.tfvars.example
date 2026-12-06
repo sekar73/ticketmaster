@@ -1,0 +1,7 @@
+project_id = "YOUR-GOOGLE-CLOUD-PROJECT-ID"
+region = "us-central1"
+zone = "us-central1-a"
+allowed_cidr = "203.0.113.10/32" # Replace with your public IPv4 /32
+# e2-micro (1 GiB RAM) is eligible for GCP Free Tier (best paired with --budget mode, or 2 GiB swap for full ES).
+# Use e2-small (2 GiB RAM) if running the full Elasticsearch + CDC stack without swap.
+machine_type = "e2-micro"

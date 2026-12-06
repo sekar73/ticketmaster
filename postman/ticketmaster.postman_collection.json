@@ -1,0 +1,154 @@
+{
+  "info": {
+    "name": "Ticketmaster System Design Lab",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{access_token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "1. Health & Docs",
+      "item": [
+        {
+          "name": "Health - Event",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }],
+          "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{base_url}}/health/event" }
+        },
+        {
+          "name": "Health - Search",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }],
+          "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{base_url}}/health/search" }
+        },
+        {
+          "name": "Health - Booking",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }],
+          "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{base_url}}/health/booking" }
+        }
+      ]
+    },
+    {
+      "name": "2. Auth",
+      "item": [
+        {
+          "name": "Register - saves JWT",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('email', 'postman-' + Date.now() + '@example.com');",
+                  "pm.environment.set('password', 'PostmanPass-' + Math.random().toString(36).slice(2) + '99');"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('access_token', pm.response.json().access_token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\": \"{{email}}\", \"password\": \"{{password}}\"}" },
+            "url": "{{base_url}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Me",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }],
+          "request": { "method": "GET", "url": "{{base_url}}/api/auth/me" }
+        }
+      ]
+    },
+    {
+      "name": "3. Search & View Events",
+      "item": [
+        {
+          "name": "Search Events",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json();",
+                  "if (rows.length) pm.environment.set('event_id', String(rows[0].id));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{base_url}}/search?term=Aurora&type=concert" }
+        },
+        {
+          "name": "View Event & Seats",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json().tickets.find(x => x.status === 'available');",
+                  "if (t) pm.environment.set('ticket_id', String(t.id));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{base_url}}/api/events/{{event_id}}" }
+        }
+      ]
+    },
+    {
+      "name": "4. Reserve & Confirm Booking",
+      "item": [
+        {
+          "name": "Reserve Ticket (Redis Lock 10m)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"ticket_id\": {{ticket_id}}}" },
+            "url": "{{base_url}}/api/bookings/reserve"
+          }
+        },
+        {
+          "name": "Confirm Booking (Stripe)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('booking_id', String(pm.response.json().id));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"ticket_id\": {{ticket_id}}, \"payment_details\": {\"payment_method\": \"pm_card_visa\", \"currency\": \"usd\"}}" },
+            "url": "{{base_url}}/api/bookings/confirm"
+          }
+        },
+        {
+          "name": "List My Bookings",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }],
+          "request": { "method": "GET", "url": "{{base_url}}/api/bookings" }
+        }
+      ]
+    }
+  ]
+}

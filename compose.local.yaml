@@ -1,0 +1,5 @@
+# Optional access for desktop pgAdmin. Never include this override on GCP.
+services:
+  postgres:
+    ports:
+      - '127.0.0.1:5432:5432'

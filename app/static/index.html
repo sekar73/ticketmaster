@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ticketmaster • System Design Lab</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <strong>ticketmaster<span> / lab</span></strong>
+    <a href="/docs">API documentation ↗</a>
+  </header>
+  <main>
+    <div class="eyebrow">SYSTEM DESIGN PLAYGROUND</div>
+    <h1>Live events.<br><span>Instant seats.</span></h1>
+    <p class="intro">Search events via Elasticsearch + PostgreSQL CDC, browse cached seat maps, enter virtual waiting queues, lock seats in Redis for 10 minutes, and confirm bookings via Stripe.</p>
+
+    <section class="panel">
+      <div class="section-head">
+        <h2>Your account</h2>
+        <button class="secondary" id="logout" hidden>Sign out</button>
+      </div>
+      <p id="account-status" aria-live="polite">Sign in or create an account to reserve and book tickets.</p>
+      <form id="auth">
+        <label>Email<input name="email" type="email" autocomplete="username" required maxlength="254"></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="At least 12 characters"></label>
+        <div class="actions">
+          <button type="submit" value="login">Sign in</button>
+          <button class="secondary" type="button" id="register">Create account</button>
+        </div>
+      </form>
+      <output id="auth-message" aria-live="polite"></output>
+    </section>
+
+    <section class="panel">
+      <h2>Search events</h2>
+      <form id="search-form">
+        <div class="row">
+          <label>Keyword<input name="term" placeholder="Aurora, symphony, comedy..."></label>
+          <label>Location<input name="location" placeholder="San Francisco, New York..."></label>
+        </div>
+        <div class="row">
+          <label>Type
+            <select name="type">
+              <option value="">All types</option>
+              <option value="concert">Concert</option>
+              <option value="sports">Sports</option>
+              <option value="comedy">Comedy</option>
+              <option value="theater">Theater</option>
+            </select>
+          </label>
+          <label>Date<input name="date" type="date"></label>
+        </div>
+        <div class="actions">
+          <button type="submit">Search events</button>
+          <button type="button" class="secondary" id="reset-search">Show all</button>
+        </div>
+      </form>
+      <div id="search-results">Loading events…</div>
+    </section>
+
+    <section class="panel" id="event-panel" hidden>
+      <div class="section-head">
+        <div>
+          <h2 id="event-title">Event details</h2>
+          <p id="event-meta" class="muted"></p>
+        </div>
+        <button class="secondary" id="refresh-event" type="button">Refresh seats</button>
+      </div>
+
+      <div id="queue-box" class="queue-box" hidden>
+        <p id="queue-status-text">This high-demand event uses a virtual waiting queue.</p>
+        <div class="actions">
+          <button type="button" id="join-queue">Join waiting queue</button>
+          <button type="button" class="secondary" id="check-queue">Check status</button>
+        </div>
+      </div>
+
+      <div id="seat-map" class="seat-grid"></div>
+
+      <div id="checkout-box" class="checkout-box" hidden>
+        <p id="reservation-info"></p>
+        <form id="confirm-form">
+          <label>Test payment method (Stripe)
+            <input name="payment_method" value="pm_card_visa" required>
+          </label>
+          <div class="actions">
+            <button type="submit">Confirm booking &amp; pay</button>
+            <button type="button" class="secondary" id="release-lock">Release lock</button>
+          </div>
+        </form>
+      </div>
+      <output id="booking-message" aria-live="polite"></output>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <h2>Your bookings</h2>
+        <button class="secondary" id="refresh-bookings" type="button">Refresh</button>
+      </div>
+      <div id="bookings">Sign in to see your bookings.</div>
+    </section>
+
+    <section class="architecture">
+      <h2>Under the hood</h2>
+      <div class="flow">
+        <span>Client + CDN</span> →
+        <span>Nginx gateway<br><small>rate limit + route</small></span> →
+        <span>Search / Event / Booking<br><small>independent services</small></span> →
+        <span>PostgreSQL<br><small>source of truth + CDC</small></span> ↔
+        <span>Redis + Elasticsearch<br><small>locks, cache, queue, index</small></span>
+      </div>
+      <p>The API gateway routes requests to separate Search, Event, and Booking FastAPI containers while protecting endpoints with rate limiting and JWT verification.</p>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
