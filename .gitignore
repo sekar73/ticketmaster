@@ -5,6 +5,7 @@
 test-results/
 playwright-report/
 .idea/
+ticket-master-design.png
 __pycache__/
 *.pyc
 infra/.terraform/
