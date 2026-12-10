@@ -1,6 +1,6 @@
 # Ticketmaster — an event ticketing system design lab
 
-A complete learning app built from scratch following the architecture in [ticket-master-design.png](ticket-master-design.png): separate FastAPI microservices (`event`, `search`, `booking`), a PostgreSQL-to-Elasticsearch CDC worker (`cdc`), an Nginx API gateway with rate limiting and CDN caching headers, PostgreSQL 16, Redis 7, Elasticsearch 8, Stripe payment integration (mock mode by default, Stripe test-mode API supported), and a plain HTML/CSS/JavaScript frontend. You do not need Node.js to run the app.
+TicketMaster app: separate FastAPI microservices (`event`, `search`, `booking`), a PostgreSQL-to-Elasticsearch CDC worker (`cdc`), an Nginx API gateway with rate limiting and CDN caching headers, PostgreSQL 16, Redis 7, Elasticsearch 8, Stripe payment integration (mock mode by default, Stripe test-mode API supported), and a plain HTML/CSS/JavaScript frontend. You do not need Node.js to run the app.
 
 For development, start with [AGENTS.md](AGENTS.md) and the [feature map](docs/feature-map.md). Reference docs cover [architecture](docs/architecture.md), [decisions](docs/decisions.md), [deployment commands](docs/deployment.md), and [current status](docs/status.md).
 
