@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from playwright.sync_api import sync_playwright
 
-from framework import ApiClient, BrowserManager, E2EConfig, assert_no_runtime_errors
+from framework import ApiClient, BrowserManager, E2EConfig, PlaywrightApi, assert_no_runtime_errors
 from pages import EventPage, HomePage
 
 
@@ -30,11 +30,24 @@ def api_client(e2e_config: E2EConfig) -> ApiClient:
 
 
 @pytest.fixture(scope='session')
-def browser_manager(e2e_config: E2EConfig):
+def playwright_instance():
     with sync_playwright() as pw:
-        manager = BrowserManager(pw, e2e_config)
-        yield manager
-        manager.close()
+        yield pw
+
+
+@pytest.fixture(scope='session')
+def playwright_api(playwright_instance, e2e_config: E2EConfig) -> PlaywrightApi:
+    ctx = playwright_instance.request.new_context(base_url=e2e_config.base_url)
+    api = PlaywrightApi(ctx)
+    yield api
+    api.dispose()
+
+
+@pytest.fixture(scope='session')
+def browser_manager(playwright_instance, e2e_config: E2EConfig):
+    manager = BrowserManager(playwright_instance, e2e_config)
+    yield manager
+    manager.close()
 
 
 @pytest.fixture

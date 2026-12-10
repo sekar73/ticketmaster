@@ -9,18 +9,19 @@ The framework runs in Python 3 (`.venv-e2e`) so it stays completely separate fro
 ```text
 tests/e2e/
 ├── requirements.txt            # playwright + pytest (kept isolated in .venv-e2e)
-├── pytest.ini                  # testpaths, markers (smoke, auth, search, booking, responsive)
-├── conftest.py                 # browser/context fixtures, failure artifact capture, test data lifecycle
+├── pytest.ini                  # testpaths, markers (api, smoke, auth, search, booking, responsive)
+├── conftest.py                 # browser/context/APIRequestContext fixtures, failure capture, test data lifecycle
 ├── framework/                  # Reusable core framework (copy/import into any project)
 │   ├── config.py               # E2EConfig: env-driven base_url, browser, headless, timeouts, artifacts
 │   ├── browser.py              # BrowserManager: multi-browser launch, isolated contexts, tracing/screenshots
 │   ├── base_page.py            # BasePage: Page Object base class with auto-waiting & API response sync
-│   ├── api_client.py           # ApiClient: stdlib REST/JSON client + poll_until() for setup/teardown
+│   ├── api_client.py           # PlaywrightApi (Playwright APIRequestContext) + thread-safe ApiClient + poll_until()
 │   └── assertions.py           # Runtime console/page error checks, responsive overflow, HTTP assertions
 ├── pages/                      # Ticketmaster Page Objects (extend BasePage)
 │   ├── home_page.py            # Auth panel, Search panel, Bookings list
 │   └── event_page.py           # Seat map, Redis cache metadata, Virtual Queue, Stripe checkout
-└── specs/                      # Ticketmaster E2E tests
+└── specs/                      # Ticketmaster Playwright API + browser E2E tests
+    ├── test_api_playwright.py
     ├── test_smoke_and_gateway.py
     ├── test_auth_ui.py
     ├── test_search_and_event_ui.py
@@ -55,8 +56,9 @@ Reads configuration from environment variables without hardcoding hosts or brows
 - Provides `open()`, `fill()`, `click()`, `select()`, `expect_visible()`, `expect_hidden()`, `expect_text()`, and `expect_contains()` using Playwright auto-waiting assertions (`expect(...)`).
 - Provides `wait_for_api(path_substring, method=...)` wrapping `page.expect_response(...)` so UI interactions synchronize deterministically on real HTTP responses instead of fixed `sleep()` calls.
 
-### 4. `ApiClient` & `assertions` ([api_client.py](file:///Users/varshini/raja-workspace/ticket-master/tests/e2e/framework/api_client.py), [assertions.py](file:///Users/varshini/raja-workspace/ticket-master/tests/e2e/framework/assertions.py))
-- `ApiClient` uses Python's standard library (`urllib.request`) to create/clean up test fixtures, verify headers, and poll async pipelines (`ApiClient.poll_until()`).
+### 4. `PlaywrightApi`, `ApiClient` & `assertions` ([api_client.py](file:///Users/varshini/raja-workspace/ticket-master/tests/e2e/framework/api_client.py), [assertions.py](file:///Users/varshini/raja-workspace/ticket-master/tests/e2e/framework/assertions.py))
+- `PlaywrightApi` (exposed via the `playwright_api` session fixture) wraps Playwright's native `APIRequestContext` (`playwright.request.new_context(base_url=...)`) so API tests run without launching a browser while sharing `E2EConfig` and `test_data` fixtures.
+- `ApiClient` uses Python's standard library (`urllib.request`) for thread-safe fixture setup/cleanup, concurrency bursts, and async polling (`ApiClient.poll_until()`).
 - `assert_no_runtime_errors()` fails tests if any uncaught JavaScript `pageerror` or unexpected `console.error` occurs.
 - `assert_no_horizontal_overflow()` verifies responsive CSS at mobile and desktop viewports.
 
@@ -64,6 +66,7 @@ Reads configuration from environment variables without hardcoding hosts or brows
 
 | Spec file | Marker(s) | Scenarios verified |
 |---|---|---|
+| `test_api_playwright.py` | `api` | Playwright `APIRequestContext` API suite (no browser): gateway `/health/*`, OpenAPI route isolation, CDN/favicon headers, auth register/login/me & JWT rejection (`401`/`409`/`422`), search filters + CDC sync, event Redis cache (`MISS`/`HIT`) & owner-only CRUD, Redis reserve/release, Stripe decline (`402`) & confirm (`201`), concurrent reserve race, and virtual waiting queue lifecycle |
 | `test_smoke_and_gateway.py` | `smoke`, `responsive` | Homepage load, >=4 seeded events, architecture flow visible, mobile `390x844` layout without overflow, `/docs` hub + `/search/docs`, `/event/docs`, `/booking/docs`, CDN headers (`X-CDN-Cache: EDGE`, `Cache-Control`) |
 | `test_auth_ui.py` | `auth` | Account registration via UI, booking panel state, sign out, case-insensitive sign-in, reload clears memory-only JWT, duplicate email (`409`) & bad password (`401`) errors, HTML5 validation blocks short password |
 | `test_search_and_event_ui.py` | `search` | Combined `term`, `location`, `type`, `date` search after CDC sync, empty results message, `Show all` reset, `View seats` -> Redis `MISS` then `Refresh seats` -> Redis `HIT` |
@@ -79,6 +82,8 @@ With the Ticketmaster Compose stack running (`./scripts/local-deploy.sh`):
 ./scripts/test-e2e.sh
 
 # Run a subset by marker
+./scripts/test-e2e.sh -m api            # Playwright APIRequestContext tests only (no browser)
+./scripts/test-e2e.sh -m "not api"      # Browser UI E2E tests only
 ./scripts/test-e2e.sh -m smoke
 ./scripts/test-e2e.sh -m "auth or booking"
 
