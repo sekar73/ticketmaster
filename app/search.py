@@ -34,6 +34,7 @@ def _search_elasticsearch(
                 'multi_match': {
                     'query': term,
                     'fields': ['name^3', 'performer_name^2', 'venue_name^2', 'location', 'description', 'type'],
+                    'operator': 'and',
                     'fuzziness': 'AUTO',
                 }
             }

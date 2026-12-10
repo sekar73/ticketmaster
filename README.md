@@ -129,6 +129,7 @@ flowchart LR
 ## Testing and Postman
 
 - Integration suite: `./scripts/test.sh` (runs `tests/integration.py`)
+- Playwright E2E suite: `./scripts/test-e2e.sh` (reusable POM framework + browser specs; see [docs/e2e-framework.md](docs/e2e-framework.md))
 - Service isolation drill: `./scripts/test-isolation.sh` (runs `tests/isolation.py` locally, testing outages of `booking`, `search`, `event`, and `elasticsearch`)
 - Frontend auth unit check: `node tests/frontend-auth.js`
 - Postman collection & environment: `postman/ticketmaster.postman_collection.json` and `postman/ticketmaster.postman_environment.json`

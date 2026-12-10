@@ -16,6 +16,7 @@
 
 ## Validation and completion
 - Frontend auth: `node tests/frontend-auth.js`
+- Playwright E2E suite: `./scripts/test-e2e.sh` (see `docs/e2e-framework.md`)
 - Live API: `./scripts/test.sh` with Compose running
 - Failure drill (local only): `./scripts/test-isolation.sh`
 - GCP Terraform: `terraform -chdir=infra/gcp fmt -check` and `validate` after provider initialization.

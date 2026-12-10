@@ -1,5 +1,10 @@
 .env
 .venv/
+.venv-e2e/
+.pytest_cache/
+test-results/
+playwright-report/
+.idea/
 __pycache__/
 *.pyc
 infra/.terraform/

@@ -76,7 +76,7 @@ async function authenticate(action) {
     byId('#auth-message').textContent = '';
     setSession(session);
     await loadBookings();
-    if (activeEventId) await viewEvent(activeEventId);
+    if (activeEventId) await viewEvent(activeEventId, false);
   } catch (e) {
     byId('#auth-message').textContent = e.message;
   } finally {
@@ -138,11 +138,11 @@ async function runSearch(params = {}) {
   }
 }
 
-async function viewEvent(eventId) {
+async function viewEvent(eventId, clearMessage = true) {
   activeEventId = eventId;
   const panel = byId('#event-panel');
   panel.hidden = false;
-  bookingStatus('');
+  if (clearMessage) bookingStatus('');
   try {
     const ev = await api('/api/events/' + eventId);
     byId('#event-title').textContent = ev.name;
@@ -238,7 +238,7 @@ async function reserveSeat(ticketId) {
       body: JSON.stringify({ ticket_id: ticketId, queue_token: queueToken }),
     });
     bookingStatus('Seat locked in Redis for 10 minutes. Complete Stripe payment below.');
-    await viewEvent(activeEventId);
+    await viewEvent(activeEventId, false);
   } catch (e) {
     bookingStatus(e.message);
   }
@@ -298,7 +298,7 @@ if (byId('#search-form')) {
         body: JSON.stringify({ ticket_id: reservedTicketId }),
       });
       bookingStatus('Reservation lock released.');
-      await viewEvent(activeEventId);
+      await viewEvent(activeEventId, false);
     } catch (e) {
       bookingStatus(e.message);
     }
@@ -317,7 +317,7 @@ if (byId('#search-form')) {
       });
       bookingStatus('Booking #' + res.id + ' confirmed! Payment: ' + res.payment_intent_id);
       queueToken = null;
-      await viewEvent(activeEventId);
+      await viewEvent(activeEventId, false);
       await loadBookings();
     } catch (e) {
       bookingStatus(e.message);
